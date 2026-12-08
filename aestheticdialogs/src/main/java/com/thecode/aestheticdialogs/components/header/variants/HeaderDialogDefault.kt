@@ -3,6 +3,7 @@ package com.thecode.aestheticdialogs.components.header.variants
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import com.thecode.aestheticdialogs.components.header.models.HeaderDialogUiModel
 import com.thecode.aestheticdialogs.components.header.primitives.HeaderPrimitive
 import com.thecode.aestheticdialogs.foundation.AestheticDialogsTheme
@@ -22,6 +23,8 @@ internal fun HeaderDialogDefault(
 ) {
     val colors = AestheticDialogsTheme.colors
     val tone = uiModel.tone
+    // A loading action disables the rest of the dialog, dismiss gestures included.
+    val busy = uiModel.primaryAction.loading
     val primary = actionColors(uiModel.primaryAction.emphasis, tone, uiModel.primaryAction.enabled)
     val secondary = uiModel.secondaryAction?.let { actionColors(it.emphasis, tone, it.enabled) }
 
@@ -33,8 +36,8 @@ internal fun HeaderDialogDefault(
         primaryContentColor = primary.content,
         onPrimaryClick = onPrimaryAction,
         onDismissRequest = onDismiss,
-        dismissOnBackPress = uiModel.dismissBehavior.dismissOnBackPress,
-        dismissOnClickOutside = uiModel.dismissBehavior.dismissOnClickOutside,
+        dismissOnBackPress = uiModel.dismissBehavior.dismissOnBackPress && !busy,
+        dismissOnClickOutside = uiModel.dismissBehavior.dismissOnClickOutside && !busy,
         modifier = modifier,
         bandBrush = if (band == null) toneGradient(tone) else null,
         // The disc under the glyph is the scrim colour, dark in both shipped
@@ -42,8 +45,12 @@ internal fun HeaderDialogDefault(
         // with the theme and disappear into it.
         bandContentColor = AestheticPalette.White,
         bandScrimColor = colors.surface.scrim,
+        bandLineColor = if (band == null) AestheticPalette.White else Color.Unspecified,
         showCloseButton = uiModel.showCloseButton,
+        primaryEnabled = uiModel.primaryAction.enabled,
+        primaryLoading = busy,
         secondaryLabel = uiModel.secondaryAction?.label,
+        secondaryEnabled = uiModel.secondaryAction?.enabled ?: true,
         secondaryContainerColor = secondary?.container ?: primary.container,
         secondaryContentColor = secondary?.content ?: primary.content,
         secondaryBorder = secondary?.border,

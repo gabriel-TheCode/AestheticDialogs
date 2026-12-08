@@ -14,8 +14,8 @@ extensions.configure<ApplicationExtension> {
         applicationId = "com.thecode.sample"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 2000
-        versionName = "2.0.0"
+        versionCode = libs.versions.versionCode.get().toInt()
+        versionName = libs.versions.targetSdk.get()
     }
 
     buildTypes {

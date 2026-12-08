@@ -40,6 +40,7 @@ internal fun ContentPrimitive(
     secondaryContainerColor: Color = Color.Transparent,
     secondaryContentColor: Color = primaryContentColor,
     secondaryBorder: BorderStroke? = null,
+    secondaryEnabled: Boolean = true,
     onSecondaryClick: () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -56,6 +57,7 @@ internal fun ContentPrimitive(
             DialogHeaderPrimitive(
                 title = title,
                 onCloseClick = if (showCloseButton) onDismissRequest else null,
+                closeEnabled = !primaryLoading,
             )
             subtitle?.let {
                 DialogMessagePrimitive(
@@ -77,7 +79,7 @@ internal fun ContentPrimitive(
                     secondaryContainerColor = secondaryContainerColor,
                     secondaryContentColor = secondaryContentColor,
                     secondaryBorder = secondaryBorder,
-                    secondaryEnabled = !primaryLoading,
+                    secondaryEnabled = secondaryEnabled && !primaryLoading,
                     onSecondaryClick = onSecondaryClick,
                 )
             }

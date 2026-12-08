@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import com.thecode.aestheticdialogs.foundation.AestheticDialogsTheme
 import com.thecode.aestheticdialogs.primitives.CloseButtonPrimitive
 import com.thecode.aestheticdialogs.primitives.DialogActionsRowPrimitive
@@ -25,6 +26,9 @@ import com.thecode.aestheticdialogs.tokens.AestheticSpacing
 /**
  * The header surface: a full-bleed band, then the title, the message and the
  * actions.
+ *
+ * Without band content the band carries a line motif, so a tone-painted band
+ * reads as a deliberate surface rather than an image that failed to load.
  *
  * The band is not clipped here — the dialog surface already clips to the theme's
  * shape, so it inherits the top corner radius without knowing what it is. The
@@ -47,8 +51,13 @@ internal fun HeaderPrimitive(
     bandBrush: Brush? = null,
     bandContentColor: Color = Color.White,
     bandScrimColor: Color = Color.Transparent,
+    /** Draws the flowing line motif across a band that has no [band] content. Unspecified draws none. */
+    bandLineColor: Color = Color.Unspecified,
     showCloseButton: Boolean = true,
+    primaryEnabled: Boolean = true,
+    primaryLoading: Boolean = false,
     secondaryLabel: String? = null,
+    secondaryEnabled: Boolean = true,
     secondaryContainerColor: Color = Color.Transparent,
     secondaryContentColor: Color = primaryContentColor,
     secondaryBorder: BorderStroke? = null,
@@ -70,7 +79,13 @@ internal fun HeaderPrimitive(
                         if (bandBrush != null) Modifier.background(bandBrush) else Modifier,
                     ),
             ) {
-                band?.invoke(this)
+                when {
+                    band != null -> band()
+                    bandLineColor.isSpecified -> BandLinesPrimitive(
+                        color = bandLineColor,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
 
                 if (showCloseButton) {
                     Box(
@@ -79,7 +94,11 @@ internal fun HeaderPrimitive(
                             .padding(AestheticSpacing.sm)
                             .background(bandScrimColor, AestheticDialogsTheme.shapes.circle),
                     ) {
-                        CloseButtonPrimitive(onClick = onDismissRequest, tint = bandContentColor)
+                        CloseButtonPrimitive(
+                            onClick = onDismissRequest,
+                            tint = bandContentColor,
+                            enabled = !primaryLoading,
+                        )
                     }
                 }
             }
@@ -92,7 +111,10 @@ internal fun HeaderPrimitive(
                 primaryContainerColor = primaryContainerColor,
                 primaryContentColor = primaryContentColor,
                 onPrimaryClick = onPrimaryClick,
+                primaryEnabled = primaryEnabled,
+                primaryLoading = primaryLoading,
                 secondaryLabel = secondaryLabel,
+                secondaryEnabled = secondaryEnabled && !primaryLoading,
                 secondaryContainerColor = secondaryContainerColor,
                 secondaryContentColor = secondaryContentColor,
                 secondaryBorder = secondaryBorder,

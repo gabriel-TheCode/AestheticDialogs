@@ -22,6 +22,9 @@ public object AestheticDimens {
     public val iconMd: Dp = 24.dp
     public val iconLg: Dp = 32.dp
 
+    /** The tinted status badge above the title of an alert or a confirmation. */
+    internal val headerBadge: Dp = 44.dp
+
     /** The large status glyph at the top of the modal feedback dialogs. */
     public val statusGlyph: Dp = 72.dp
 
@@ -49,7 +52,10 @@ public object AestheticDimens {
     public val breakpointMedium: Dp = 600.dp
     public val breakpointExpanded: Dp = 840.dp
 
-    /** Horizontal inset kept between a compact-width dialog and the screen edge. */
+    /**
+     * Inset kept between a dialog and the edge of the safe area: at the sides on a
+     * compact window, above and below at every width.
+     */
     public val compactWindowMargin: Dp = 24.dp
     public val dialogWidthMedium: Dp = 480.dp
     public val dialogWidthExpanded: Dp = 560.dp
@@ -102,4 +108,10 @@ public object AestheticDimens {
      * scroll starting on the handle does not throw the sheet away.
      */
     public val sheetDragDismissDistance: Dp = 96.dp
+
+    /**
+     * Release speed, in dp per second, past which a short drag still dismisses: a
+     * flick means "away" whatever distance it covered.
+     */
+    internal val dismissFlingVelocity: Dp = 1000.dp
 }

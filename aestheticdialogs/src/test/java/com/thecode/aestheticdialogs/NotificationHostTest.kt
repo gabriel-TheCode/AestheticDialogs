@@ -250,4 +250,30 @@ class NotificationHostTest {
 
         composeRule.onNodeWithText("Also saved").assertIsDisplayed()
     }
+
+    @Test
+    fun `a queued banner leaves when it is dismissed, though the caller already holds null`() {
+        var current by mutableStateOf<NotificationUiModel?>(banner)
+        composeRule.setContent {
+            AestheticDialogsTheme {
+                AestheticNotificationHost(
+                    notification = current,
+                    onDismiss = { current = null },
+                    queuePolicy = NotificationQueuePolicy.Enqueue,
+                )
+            }
+        }
+
+        composeRule.runOnUiThread { current = second }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Close").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Also saved").assertIsDisplayed()
+
+        // The caller's state is already null, so only the host can retire it.
+        composeRule.onNodeWithContentDescription("Close").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Also saved").assertDoesNotExist()
+    }
 }
