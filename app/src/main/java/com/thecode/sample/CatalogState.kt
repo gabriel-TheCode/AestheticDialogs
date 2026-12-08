@@ -92,6 +92,18 @@ enum class CatalogDemo(val label: String, val description: String) {
 val catalogTones: List<DialogTone> = DialogTone.entries.toList()
 
 /**
+ * Copy that says what the tone says, for the surfaces whose whole content is a
+ * status: a green tick over "Something went wrong" demonstrates nothing.
+ */
+fun toneCopy(tone: DialogTone): Pair<String, String> = when (tone) {
+    DialogTone.Success -> "Message sent" to "It will arrive even if you close the app."
+    DialogTone.Error -> "Something went wrong" to "We could not reach the server. Try again in a moment."
+    DialogTone.Warning -> "Storage almost full" to "Backups pause when the last 200 MB are used."
+    DialogTone.Info -> "Sync scheduled" to "Your albums update tonight, over Wi-Fi."
+    DialogTone.Neutral -> "Draft saved" to "Pick it up again from any device."
+}
+
+/**
  * Demo data for the selection dialogs.
  *
  * Not annotated `@Immutable`: it holds a `List`, and the library's own rule is
@@ -112,13 +124,13 @@ data class CatalogData(
 /** The banners the catalog can raise, in the order they are listed. */
 fun catalogNotifications(tone: DialogTone): List<Pair<String, NotificationUiModel>> = listOf(
     "Default" to NotificationUiModel.Default(
-        title = "Saved",
-        message = "Your changes are on every device.",
+        title = toneCopy(tone).first,
+        message = toneCopy(tone).second,
         tone = tone,
     ),
     "Filled" to NotificationUiModel.Filled(
-        title = "Heads up",
-        message = "Two invoices are due this week.",
+        title = toneCopy(tone).first,
+        message = toneCopy(tone).second,
         tone = tone,
     ),
     "With an action" to NotificationUiModel.Default(

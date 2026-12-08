@@ -71,7 +71,6 @@ internal fun FeedbackPrimitive(
                         containerColor = actionContainerColor,
                         contentColor = actionContentColor,
                         shape = AestheticDialogsTheme.shapes.button,
-                        modifier = Modifier.weight(1f),
                         border = actionBorder,
                     )
                 }

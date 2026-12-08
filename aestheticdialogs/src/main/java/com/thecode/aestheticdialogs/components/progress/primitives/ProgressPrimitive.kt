@@ -1,5 +1,6 @@
 package com.thecode.aestheticdialogs.components.progress.primitives
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -56,6 +58,13 @@ internal fun ProgressPrimitive(
     onCancel: () -> Unit = {},
 ) {
     val runningDescription = stringResource(R.string.aesthetic_dialogs_in_progress)
+    // Work reports progress in steps; the ring glides between them instead of
+    // jumping at every report.
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress?.coerceIn(0f, 1f) ?: 0f,
+        animationSpec = AestheticDialogsTheme.motion.enterSpec(),
+        label = "dialogProgress",
+    )
 
     DialogFramePrimitive(
         onDismissRequest = {},
@@ -103,7 +112,7 @@ internal fun ProgressPrimitive(
                 )
             } else {
                 CircularProgressIndicator(
-                    progress = { progress.coerceIn(0f, 1f) },
+                    progress = { animatedProgress },
                     modifier = Modifier.size(AestheticDimens.progressIndicatorLarge),
                     color = indicatorColor,
                     strokeWidth = AestheticDimens.progressIndicatorLargeStroke,

@@ -1,5 +1,7 @@
 package com.thecode.aestheticdialogs.components.notification.primitives
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,11 +98,12 @@ internal fun BannerPrimitive(
     /** Determinate progress bonded to the bottom edge, from `0f` to `1f`. */
     progress: Float? = null,
     /** Remaining fraction of an auto-dismiss delay, drawn as a hairline. */
-    countdown: Float? = null,
+    countdown: (() -> Float)? = null,
     progressTrackColor: Color = Color.Transparent,
     /** `null` lets the card fill its parent, for a docked strip. */
     maxWidth: Dp? = AestheticDimens.notificationMaxWidth,
     shadowElevation: Dp = AestheticElevation.banner,
+    border: BorderStroke? = null,
     /**
      * Insets kept clear of the copy while the container still paints through
      * them. A banner docked against the top edge has to reach under the status
@@ -107,15 +111,26 @@ internal fun BannerPrimitive(
      */
     contentWindowInsets: WindowInsets = WindowInsets(0, 0, 0, 0),
 ) {
+    // A job reports progress in steps; the bar glides between them instead of
+    // jumping at every report.
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress ?: 0f,
+        animationSpec = AestheticDialogsTheme.motion.enterSpec(),
+        label = "bannerProgress",
+    )
+
     Surface(
+        // Capped before filling: the other way round, the fill fixes the width and
+        // the cap has nothing left to narrow.
         modifier = modifier
-            .fillMaxWidth()
             .then(if (maxWidth != null) Modifier.widthIn(max = maxWidth) else Modifier)
+            .fillMaxWidth()
             .semantics { liveRegion = liveRegionMode },
         shape = shape,
         color = containerColor,
         contentColor = messageColor,
         shadowElevation = shadowElevation,
+        border = border,
     ) {
         Column(
             modifier = Modifier
@@ -211,7 +226,7 @@ internal fun BannerPrimitive(
                             text = title,
                             style = AestheticDialogsTheme.typography.itemLabel,
                             color = titleColor,
-                            maxLines = 1,
+                            maxLines = BANNER_TITLE_MAX_LINES,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = if (centered) TextAlign.Center else TextAlign.Start,
                         )
@@ -259,7 +274,7 @@ internal fun BannerPrimitive(
             // and a bar that means two things at once means neither.
             when {
                 progress != null -> BannerEdgeBarPrimitive(
-                    fraction = progress,
+                    fraction = { animatedProgress },
                     color = titleColor,
                     trackColor = progressTrackColor,
                     height = AestheticDimens.bannerProgressHeight,
@@ -312,4 +327,7 @@ private fun Modifier.topAccentRim(shape: Shape, brush: Brush): Modifier = drawWi
     onDrawBehind { drawPath(rim, brush) }
 }
 
-private const val BANNER_MESSAGE_MAX_LINES = 2
+// Bounded so a banner stays a glance, loose enough that a large font size still
+// shows a short title and message whole.
+private const val BANNER_TITLE_MAX_LINES = 2
+private const val BANNER_MESSAGE_MAX_LINES = 3

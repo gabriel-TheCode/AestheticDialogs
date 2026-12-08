@@ -1,10 +1,7 @@
 package com.thecode.aestheticdialogs
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
@@ -157,26 +154,23 @@ class DialogScreenshotTest {
     @Test
     fun progressDark() = capture("progress_dark", dark = true) { DeterminateProgress() }
 
+    // Through the configuration: a dialog's window reads its own density, so an
+    // overridden LocalDensity never reaches it.
     @Test
+    @Config(qualifiers = RobolectricDeviceQualifiers.Pixel5, fontScale = 2f)
     fun confirmationAtDoubleFontScale() =
-        capture("confirmation_font_scale_200", fontScale = 2f) {
+        capture("confirmation_font_scale_200") {
             DestructiveConfirmation()
         }
 
     private fun capture(
         name: String,
         dark: Boolean = false,
-        fontScale: Float = 1f,
         content: @Composable () -> Unit,
     ) {
         composeRule.setContent {
-            val density = LocalDensity.current
-            CompositionLocalProvider(
-                LocalDensity provides Density(density.density, fontScale),
-            ) {
-                AestheticDialogsTheme(darkTheme = dark) {
-                    content()
-                }
+            AestheticDialogsTheme(darkTheme = dark) {
+                content()
             }
         }
         // Dialogs live in their own window, so the whole screen is captured

@@ -28,7 +28,7 @@ internal fun NotificationGradient(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     leading: @Composable (() -> Unit)? = null,
-    countdown: Float? = null,
+    countdown: (() -> Float)? = null,
 ) {
     val colors = AestheticDialogsTheme.colors
     val tone = colors.status.forTone(uiModel.tone)

@@ -19,14 +19,16 @@ internal fun ContentDialogDefault(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val primary = uiModel.primaryAction?.let { actionColors(it.emphasis, enabled = it.enabled) }
+    // A loading action disables the rest of the dialog, dismiss gestures included.
+    val busy = uiModel.primaryAction?.loading ?: false
     val secondary = uiModel.secondaryAction?.let { actionColors(it.emphasis, enabled = it.enabled) }
 
     ContentPrimitive(
         title = uiModel.title,
         subtitle = uiModel.subtitle,
         onDismissRequest = onDismiss,
-        dismissOnBackPress = uiModel.dismissBehavior.dismissOnBackPress,
-        dismissOnClickOutside = uiModel.dismissBehavior.dismissOnClickOutside,
+        dismissOnBackPress = uiModel.dismissBehavior.dismissOnBackPress && !busy,
+        dismissOnClickOutside = uiModel.dismissBehavior.dismissOnClickOutside && !busy,
         modifier = modifier,
         showCloseButton = uiModel.showCloseButton,
         scrollableContent = uiModel.scrollContent,
@@ -34,7 +36,7 @@ internal fun ContentDialogDefault(
         primaryContainerColor = primary?.container ?: Color.Transparent,
         primaryContentColor = primary?.content ?: Color.Transparent,
         primaryEnabled = uiModel.primaryAction?.enabled ?: true,
-        primaryLoading = uiModel.primaryAction?.loading ?: false,
+        primaryLoading = busy,
         onPrimaryClick = onPrimaryAction,
         secondaryLabel = uiModel.secondaryAction?.label,
         secondaryContainerColor = secondary?.container
@@ -42,6 +44,7 @@ internal fun ContentDialogDefault(
         secondaryContentColor = secondary?.content
             ?: Color.Transparent,
         secondaryBorder = secondary?.border,
+        secondaryEnabled = uiModel.secondaryAction?.enabled ?: true,
         onSecondaryClick = onSecondaryAction,
         content = content,
     )

@@ -198,11 +198,12 @@ public enum class NotificationQueuePolicy {
     Replace,
 
     /**
-     * The newcomer waits until the current banner goes away.
+     * The newcomer waits until the current banner has finished leaving.
      *
      * The one policy where the host holds a banner your state no longer names:
      * it is timing, not ownership — the callbacks still reach you, and the queue
-     * is capped so an emission loop cannot fill it.
+     * is capped so an emission loop cannot fill it. Your state cannot take a held
+     * banner away, so the host retires it on the callback that ends it.
      */
     Enqueue,
 

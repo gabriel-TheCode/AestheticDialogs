@@ -34,6 +34,7 @@ already existed changed how it looks.
 - [Install](#install)
 - [Quick start](#quick-start)
 - [The dialogs](#the-dialogs)
+- [Motion](#motion)
 - [Notifications](#notifications)
 - [Theming](#theming)
 - [Architecture](#architecture)
@@ -59,6 +60,8 @@ things that are easy to get wrong:
 - **accessible** — pane titles, headings, live regions, 48dp targets, 200% font;
 - **stateless** — the library never decides that your dialog should close;
 - **themed** — one wrapper, light and dark, brandable by copying a value;
+- **deliberate in motion** — one entrance, one way of writing a mark, fields
+  that answer as they change, and nothing that loops;
 - **quiet under reduced motion** — transitions become cuts when the user asks;
 - **light** — no icon library, no drawable resources, and Material 3 never in a
   public signature, so you never have to write Material to use the library.
@@ -310,6 +313,33 @@ AestheticFeedbackDialog(
 
 ---
 
+## Motion
+
+Every dialog arrives the same way:
+
+- the surface fades and scales in, and its parts follow in reading order — mark,
+  title, body, actions — one 30ms beat apart, each rising into place;
+- a status mark is written into its disc, stroke by stroke, once the disc is in;
+- a header band with no image of yours draws a set of fine lines across itself,
+  once.
+
+Fields answer as they change. A field entering an error shakes once, its helper
+line gives way to the error instead of being swapped under the user's eyes, and a
+confirm button that becomes available eases into its colour.
+
+| Entrance | Header band | Input error |
+|---|---|---|
+| ![Entrance](docs/images/dialog-entrance.gif) | ![Header band](docs/images/header-entrance.gif) | ![Input error](docs/images/input-error.gif) |
+
+Nothing loops and nothing blocks input: the parts are in place within about
+300ms, and the last stroke is drawn well inside a second. All of it is timed
+from `AestheticMotion`: change its durations or easing and the choreography
+follows; set `enabled = false`, or let the system's *Remove animations* setting do
+it, and every one of these becomes a cut. What you pass in — a band image, a rich
+content slot — arrives as one block and is never animated from the inside.
+
+---
+
 ## Notifications
 
 The edge-anchored 1.x styles are no longer dialogs. They were never modal in spirit, and rendering them as
@@ -474,7 +504,7 @@ Tokens     (public)    AestheticColors, AestheticSpacing, AestheticMotion …
 *cannot* import a variant or a primitive.
 
 Full detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), including why modal
-dialogs animate in but not out, why the selection model is not `@Immutable`, and
+dialogs have no exit transition of their own, why the selection model is not `@Immutable`, and
 why two dialogs express their actions differently. The audit of 1.x that drove
 the rewrite is in [docs/ARCHITECTURE_AUDIT.md](docs/ARCHITECTURE_AUDIT.md).
 

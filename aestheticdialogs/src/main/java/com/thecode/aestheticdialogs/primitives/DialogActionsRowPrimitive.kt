@@ -41,7 +41,6 @@ internal fun DialogActionsRowPrimitive(
                 containerColor = secondaryContainerColor,
                 contentColor = secondaryContentColor,
                 shape = AestheticDialogsTheme.shapes.button,
-                modifier = Modifier.weight(1f),
                 enabled = secondaryEnabled,
                 border = secondaryBorder,
             )
@@ -53,7 +52,6 @@ internal fun DialogActionsRowPrimitive(
                 containerColor = primaryContainerColor,
                 contentColor = primaryContentColor,
                 shape = AestheticDialogsTheme.shapes.button,
-                modifier = Modifier.weight(1f),
                 enabled = primaryEnabled,
                 loading = primaryLoading,
                 border = primaryBorder,

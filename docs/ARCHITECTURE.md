@@ -105,7 +105,7 @@ They rest on the shared ones:
 
 | Primitive | Owns |
 |---|---|
-| `DialogFramePrimitive` | The window, the scrim, the adaptive width, the enter transition, the accessibility pane, and the "header and actions stay, content scrolls" layout |
+| `DialogFramePrimitive` | The window, the scrim, the outside-tap layer, the adaptive width, the enter transition, the accessibility pane, and the "header and actions stay, content scrolls" layout |
 | `DialogButtonPrimitive` / `DialogActionsPrimitive` / `DialogActionsRowPrimitive` | Buttons and the action row |
 | `DialogHeaderPrimitive` / `DialogMessagePrimitive` | Title, mark, close affordance, body copy |
 | `StatusBadgePrimitive` / `AestheticGlyph` | The drawn marks |
@@ -229,19 +229,27 @@ it calls `onDismiss` and you remove it. The only state the library holds is
 presentation state with no meaning outside the component, and each instance is
 named in the table above.
 
-**The consequence: modal dialogs animate in but not out.** An exit transition
+**The consequence: modal dialogs have no exit transition of their own.** One
 requires the library to keep the dialog composed after you have decided it is
 gone, which means owning its visibility — the thing this architecture is built to
-avoid. Banners are different: `AestheticNotificationHost` retains the last banner
-purely to draw it while it slides away, which is presentation state and nothing
-more. That is why the loud motion lives on banners, where it is honest.
+avoid. Removing a modal ends with the platform's short window fade, which the
+library neither adds nor choreographs. Banners are different:
+`AestheticNotificationHost` retains the last banner purely to draw it while it
+slides away, which is presentation state and nothing more. `AestheticSheetHost`
+makes the same bargain for a sheet, and draws its own scrim so the dim leaves with
+the surface instead of lingering after it. That is why the loud motion lives on
+banners and sheets, where it is honest.
 
 `AestheticNotificationHost` owns one more thing: under
 `NotificationQueuePolicy.Enqueue` it holds banners your state no longer names,
-until the one on screen goes away. That is the furthest the library goes into
-caller territory, and it is deliberate — the alternative is what 2.0 did, which
-was to drop the second banner without telling anybody. The queue is capped, the
-callbacks still reach you, and `Replace` (the default) holds nothing.
+until the one on screen has finished leaving. That is the furthest the library
+goes into caller territory, and it is deliberate — the alternative is what 2.0
+did, which was to drop the second banner without telling anybody. The queue is
+capped and the callbacks still reach you. Because your state can no longer take
+a held banner away, the host retires it itself on the callback that ends it —
+close, timer, swipe, body or action. `Replace` (the default) holds nothing: a
+newcomer swaps in place, so a banner whose copy or progress changes updates
+rather than leaving and arriving again.
 
 ## 6. Theming
 
@@ -289,6 +297,39 @@ dialogs in every app that uses the library, without any of those apps plumbing
 the setting through. When it is false, transitions collapse to a **cut**, not to
 a shorter animation — that is what the setting actually asks for.
 
+### The choreography
+
+On top of the tokens sits one house style, the same in every dialog:
+
+- **Cascade.** The surface fades and scales in; its parts follow in reading
+  order — mark, title, body, actions — one 30ms beat apart, each fading in as it
+  rises 8dp. `Modifier.revealOnEnter` does it from a layer, so an entrance never
+  recomposes what it moves. Reveals must not nest: their fades multiply.
+- **The written mark.** A status mark is drawn into its disc once the disc has
+  arrived, by a pen moving at constant speed along the glyph's strokes in writing
+  order. Banners get the same, so a banner that changes status in place writes
+  its new mark.
+- **The band.** A header band with no caller content draws a family of fine lines
+  across itself, start edge first, then holds still.
+- **Live fields.** A field entering an error shakes once, damped. Its helper line
+  leaves before the error arrives — crossfaded, two sentences of different length
+  overlap and read as neither — and the error is a polite live region. A button
+  eases into its new colours when it becomes available, and its label leaves
+  before its spinner arrives.
+
+Nothing loops and nothing blocks input: the parts are in place within about
+300ms, the last stroke is drawn within about 650ms, and every control takes
+touches from its first frame. Every timing is
+derived from `AestheticMotion` — durations, easing, the switch — so a theme that
+changes the tokens changes the choreography with them. The beat, the rise and the
+delay before a mark is written live in the internal `AestheticChoreography`:
+`AestheticMotion` is a public data class, and a field added to it is a binary
+break.
+
+What the caller passes in — a band image, a rich content slot — is moved as one
+block and never animated from the inside. The design system owns how its own
+parts arrive, not how yours do.
+
 ## 8. Adaptive layout
 
 `DialogFramePrimitive` measures the window it was given and picks a width bucket:
@@ -306,7 +347,22 @@ function and is unit-tested in `AdaptiveWidthTest`.
 
 Height is bounded by the window; the header and action row stay pinned while the
 content region scrolls, so a 200% font scale never pushes the confirm button off
-screen.
+screen. A hairline marks each edge of the region while there is content beyond
+it, so a line cut off above the actions does not read as the end of the text.
+
+The dialog window covers the whole screen and lays the surface out inside the
+safe-drawing insets — system bars, cutout and keyboard. A window the size of the
+surface would cut its shadow off along the bottom edge. The cost is that the
+platform never sees a tap outside the surface, so the frame catches its own with
+a layer behind it.
+
+The two actions sit side by side in equal halves while both labels fit their
+half on one line, and stack at full width — confirming action on top — as soon
+as one would wrap. Large font sizes and long translations reach that point
+first; a label broken across two lines inside a pill reads as two buttons.
+
+In the dark scheme a shadow disappears into the scrim, so surfaces carry a
+hairline border instead.
 
 ## 9. Accessibility
 
@@ -410,8 +466,9 @@ previews — for what a single composable could express. Paid because the four a
 what let a visual change stop at the variant and a behavioural change stop at the
 screen.
 
-**No exit animation on modal dialogs.** Explained in §5. The alternative is the
-library owning visibility, which costs more than the animation is worth.
+**No exit transition of its own on a modal dialog.** Explained in §5. The
+alternative is the library owning visibility, which costs more than the animation
+is worth; the platform's window fade is what remains.
 
 **At most two actions per dialog.** Three-button dialogs force a stacking decision
 at every width, and a dialog with three choices is usually a menu wearing a
