@@ -14,6 +14,7 @@ import com.thecode.aestheticdialogs.foundation.DialogTone
 import com.thecode.aestheticdialogs.primitives.GlyphMark
 import com.thecode.aestheticdialogs.tokens.AestheticElevation
 import com.thecode.aestheticdialogs.tokens.AestheticRadius
+import com.thecode.aestheticdialogs.utils.darkSurfaceHairline
 import com.thecode.aestheticdialogs.utils.liveRegionMode
 import com.thecode.aestheticdialogs.variants.toneGradient
 import com.thecode.aestheticdialogs.variants.toneRimGradient
@@ -25,7 +26,7 @@ internal fun NotificationAmbient(
     onAction: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    countdown: Float? = null,
+    countdown: (() -> Float)? = null,
 ) {
     val colors = AestheticDialogsTheme.colors
     val tone = colors.status.forTone(uiModel.tone)
@@ -36,6 +37,7 @@ internal fun NotificationAmbient(
         titleColor = tone.accent,
         messageColor = colors.content.secondary,
         containerColor = colors.surface.container,
+        border = darkSurfaceHairline(),
         shape = AestheticDialogsTheme.shapes.banner,
         onClick = onClick,
         onDismiss = onDismiss,

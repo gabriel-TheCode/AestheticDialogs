@@ -23,6 +23,8 @@ internal fun SheetDialogDefault(
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
     val primary = uiModel.primaryAction?.let { actionColors(it.emphasis, enabled = it.enabled) }
+    // A loading action disables the rest of the sheet, dismiss gestures included.
+    val busy = uiModel.primaryAction?.loading ?: false
     val secondary = uiModel.secondaryAction?.let { actionColors(it.emphasis, enabled = it.enabled) }
 
     SheetPrimitive(
@@ -30,8 +32,8 @@ internal fun SheetDialogDefault(
         message = uiModel.message,
         visibleState = visibleState,
         onDismissRequest = onDismiss,
-        dismissOnBackPress = uiModel.dismissBehavior.dismissOnBackPress,
-        dismissOnClickOutside = uiModel.dismissBehavior.dismissOnClickOutside,
+        dismissOnBackPress = uiModel.dismissBehavior.dismissOnBackPress && !busy,
+        dismissOnClickOutside = uiModel.dismissBehavior.dismissOnClickOutside && !busy,
         modifier = modifier,
         surfaceDragModifier = surfaceDragModifier,
         handleDragModifier = handleDragModifier,
@@ -41,7 +43,10 @@ internal fun SheetDialogDefault(
         primaryContainerColor = primary?.container ?: Color.Transparent,
         primaryContentColor = primary?.content ?: Color.Transparent,
         onPrimaryClick = onPrimaryAction,
+        primaryEnabled = uiModel.primaryAction?.enabled ?: true,
+        primaryLoading = busy,
         secondaryLabel = uiModel.secondaryAction?.label,
+        secondaryEnabled = uiModel.secondaryAction?.enabled ?: true,
         secondaryContainerColor = secondary?.container
             ?: Color.Transparent,
         secondaryContentColor = secondary?.content

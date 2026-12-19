@@ -13,12 +13,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import com.thecode.aestheticdialogs.components.sheet.models.SheetDialogUiModel
@@ -30,7 +33,10 @@ import com.thecode.aestheticdialogs.preview.AestheticPreviewSurface
 import com.thecode.aestheticdialogs.preview.ThemePreviews
 import com.thecode.aestheticdialogs.tokens.AestheticDimens
 import com.thecode.aestheticdialogs.tokens.AestheticSpacing
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 
 /**
@@ -63,7 +69,8 @@ import kotlin.math.roundToInt
  * @param onPrimaryAction the primary action was pressed.
  * @param onSecondaryAction the secondary action was pressed.
  * @param content your content, laid out in a column between the message and the
- *   action row. Pad it yourself: the sheet does not guess at your rhythm.
+ *   action row, with the same gap above it as below. Pad it horizontally
+ *   yourself: rows that should ripple edge to edge must reach the edge.
  */
 @Composable
 public fun AestheticSheetDialog(
@@ -171,18 +178,44 @@ private fun SheetVariant(
 ) {
     val offset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    val exitSpec = AestheticDialogsTheme.motion.exitSpec<Float>()
-    val threshold = with(LocalDensity.current) {
-        AestheticDimens.sheetDragDismissDistance.toPx()
+    val motion = AestheticDialogsTheme.motion
+    val density = LocalDensity.current
+    val threshold = with(density) { AestheticDimens.sheetDragDismissDistance.toPx() }
+    val flingVelocity = with(density) { AestheticDimens.dismissFlingVelocity.toPx() }
+    var sheetHeight by remember { mutableIntStateOf(0) }
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+
+    // A drag is a dismiss gesture like any other: a blocking sheet, or one whose
+    // action is still running, stays where it is.
+    val draggable = when (uiModel) {
+        is SheetDialogUiModel.Default ->
+            uiModel.primaryAction?.loading != true &&
+                (uiModel.dismissBehavior.dismissOnBackPress || uiModel.dismissBehavior.dismissOnClickOutside)
     }
 
     val handleDragModifier = Modifier.draggable(
+        enabled = draggable,
         state = rememberDraggableState { delta ->
-            scope.launch { offset.snapTo((offset.value + delta).coerceAtLeast(0f)) }
+            // Undispatched: a delta queued behind the release would cancel the
+            // settle animation and strand the sheet halfway.
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                offset.snapTo((offset.value + delta).coerceAtLeast(0f))
+            }
         },
         orientation = Orientation.Vertical,
-        onDragStopped = {
-            if (offset.value >= threshold) onDismiss() else offset.animateTo(0f, exitSpec)
+        onDragStopped = { velocity ->
+            if (offset.value >= threshold || velocity >= flingVelocity) {
+                // The sheet finishes the motion the finger started before asking to
+                // leave; one that stops where it was let go reads as stuck.
+                offset.animateTo(sheetHeight.toFloat(), motion.exitSpec())
+                currentOnDismiss()
+                val removed = withTimeoutOrNull(motion.durationMedium.toLong()) {
+                    snapshotFlow { visibleState.targetState }.first { !it }
+                }
+                if (removed == null) offset.animateTo(0f, motion.enterSpec())
+            } else {
+                offset.animateTo(0f, motion.enterSpec())
+            }
         },
     )
 
@@ -194,7 +227,9 @@ private fun SheetVariant(
             onSecondaryAction = onSecondaryAction,
             onDismiss = onDismiss,
             modifier = modifier,
-            surfaceDragModifier = Modifier.offset { IntOffset(0, offset.value.roundToInt()) },
+            surfaceDragModifier = Modifier
+                .onSizeChanged { sheetHeight = it.height }
+                .offset { IntOffset(0, offset.value.roundToInt()) },
             handleDragModifier = handleDragModifier,
             content = content,
         )

@@ -2,10 +2,12 @@ package com.thecode.aestheticdialogs.components.selection.primitives
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -23,6 +25,9 @@ import com.thecode.aestheticdialogs.primitives.SelectionRowPrimitive
 import com.thecode.aestheticdialogs.primitives.TextFieldPrimitive
 import com.thecode.aestheticdialogs.tokens.AestheticDimens
 import com.thecode.aestheticdialogs.tokens.AestheticSpacing
+import com.thecode.aestheticdialogs.utils.RevealOrder
+import com.thecode.aestheticdialogs.utils.revealOnEnter
+import com.thecode.aestheticdialogs.utils.scrollEdgeHairlines
 
 /** One row of a selection list, as the primitive needs it: text and two booleans. */
 internal class SelectionRowData(
@@ -80,11 +85,14 @@ internal fun SelectionPrimitive(
 
             searchQuery?.let { query ->
                 Box(
-                    modifier = Modifier.padding(
-                        start = AestheticSpacing.xxl,
-                        end = AestheticSpacing.xxl,
-                        top = AestheticSpacing.lg,
-                    ),
+                    modifier = Modifier
+                        // Part of the body, though it stays put while the list scrolls.
+                        .revealOnEnter(RevealOrder.Body, AestheticDialogsTheme.motion)
+                        .padding(
+                            start = AestheticSpacing.xxl,
+                            end = AestheticSpacing.xxl,
+                            top = AestheticSpacing.lg,
+                        ),
                 ) {
                     TextFieldPrimitive(
                         value = query,
@@ -126,7 +134,18 @@ internal fun SelectionPrimitive(
                     .padding(AestheticSpacing.xxl),
             )
         } else {
-            LazyColumn(modifier = Modifier.padding(top = AestheticSpacing.md)) {
+            val listState = rememberLazyListState()
+            // Padding inside the list, so rows scroll up to the hairline instead of
+            // vanishing a gap below it.
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.scrollEdgeHairlines(
+                    state = listState,
+                    color = colors.border.subtle,
+                    thickness = AestheticDimens.borderWidth,
+                ),
+                contentPadding = PaddingValues(top = AestheticSpacing.md),
+            ) {
                 items(items = rows, key = { it.id }) { row ->
                     SelectionRowPrimitive(
                         label = row.label,

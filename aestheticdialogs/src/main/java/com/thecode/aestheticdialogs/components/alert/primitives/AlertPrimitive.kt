@@ -12,7 +12,6 @@ import com.thecode.aestheticdialogs.primitives.DialogFramePrimitive
 import com.thecode.aestheticdialogs.primitives.DialogHeaderPrimitive
 import com.thecode.aestheticdialogs.primitives.DialogMessagePrimitive
 import com.thecode.aestheticdialogs.primitives.GlyphMark
-import com.thecode.aestheticdialogs.primitives.StatusBadgePrimitive
 import com.thecode.aestheticdialogs.tokens.AestheticDimens
 import com.thecode.aestheticdialogs.tokens.AestheticSpacing
 
@@ -40,7 +39,10 @@ internal fun AlertPrimitive(
     icon: ImageVector? = null,
     iconTint: Color = markColor,
     showCloseButton: Boolean = false,
+    primaryEnabled: Boolean = true,
+    primaryLoading: Boolean = false,
     secondaryLabel: String? = null,
+    secondaryEnabled: Boolean = true,
     secondaryContainerColor: Color = Color.Transparent,
     secondaryContentColor: Color = primaryContentColor,
     secondaryBorder: BorderStroke? = null,
@@ -55,21 +57,13 @@ internal fun AlertPrimitive(
         header = {
             DialogHeaderPrimitive(
                 title = title,
-                badge = mark?.let {
-                    {
-                        StatusBadgePrimitive(
-                            mark = it,
-                            accentColor = markColor,
-                            onAccentColor = markContainerColor,
-                            containerColor = markContainerColor,
-                            size = AestheticDimens.iconLg + AestheticSpacing.lg,
-                            filled = false,
-                        )
-                    }
-                },
+                badgeMark = mark,
+                badgeAccentColor = markColor,
+                badgeContainerColor = markContainerColor,
                 customIcon = icon,
                 iconTint = iconTint,
                 onCloseClick = if (showCloseButton) onDismissRequest else null,
+                closeEnabled = !primaryLoading,
             )
         },
         actions = {
@@ -78,7 +72,10 @@ internal fun AlertPrimitive(
                 primaryContainerColor = primaryContainerColor,
                 primaryContentColor = primaryContentColor,
                 onPrimaryClick = onPrimaryClick,
+                primaryEnabled = primaryEnabled,
+                primaryLoading = primaryLoading,
                 secondaryLabel = secondaryLabel,
+                secondaryEnabled = secondaryEnabled && !primaryLoading,
                 secondaryContainerColor = secondaryContainerColor,
                 secondaryContentColor = secondaryContentColor,
                 secondaryBorder = secondaryBorder,

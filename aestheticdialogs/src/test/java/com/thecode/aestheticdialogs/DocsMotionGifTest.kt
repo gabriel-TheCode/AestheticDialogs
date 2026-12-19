@@ -2,10 +2,14 @@ package com.thecode.aestheticdialogs
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -15,11 +19,20 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoboVideoOptions
 import com.github.takahirom.roborazzi.recordRoboVideo
+import com.github.takahirom.roborazzi.recordScreenRoboVideo
+import com.thecode.aestheticdialogs.components.alert.AestheticAlertDialog
+import com.thecode.aestheticdialogs.components.alert.models.AlertDialogUiModel
+import com.thecode.aestheticdialogs.components.header.AestheticHeaderDialog
+import com.thecode.aestheticdialogs.components.header.models.HeaderDialogUiModel
+import com.thecode.aestheticdialogs.components.input.AestheticInputDialog
+import com.thecode.aestheticdialogs.components.input.models.InputDialogUiModel
 import com.thecode.aestheticdialogs.components.notification.AestheticNotificationHost
 import com.thecode.aestheticdialogs.components.notification.models.NotificationAlignment
 import com.thecode.aestheticdialogs.components.notification.models.NotificationUiModel
 import com.thecode.aestheticdialogs.foundation.AestheticDialogsTheme
 import com.thecode.aestheticdialogs.foundation.DialogTone
+import com.thecode.aestheticdialogs.model.DialogAction
+import com.thecode.aestheticdialogs.model.DialogActionEmphasis
 import com.thecode.aestheticdialogs.tokens.AestheticMotion
 import com.thecode.aestheticdialogs.tokens.AestheticNotificationAnimation
 import org.junit.Rule
@@ -37,7 +50,7 @@ import org.robolectric.annotation.GraphicsMode
  * frame by frame, so a change to
  * [com.thecode.aestheticdialogs.tokens.AestheticMotion] shows up in the README.
  *
- * Only the banner host is filmed. Modal dialogs are shown and removed by the
+ * Modal dialogs are filmed arriving only. They are shown and removed by the
  * caller, so the library has no exit transition to record for them — the same
  * reason `docs/ARCHITECTURE.md` gives for the asymmetry.
  *
@@ -59,6 +72,92 @@ class DocsMotionGifTest {
 
     @Test
     fun scaleUp() = record("notification-scale", AestheticNotificationAnimation.Scale)
+
+    @Test
+    @Config(qualifiers = DIALOG_STAGE)
+    fun dialogEntrance() = recordDialog("dialog-entrance") { _ ->
+        AestheticAlertDialog(
+            uiModel = AlertDialogUiModel.Default(
+                title = "Backup complete",
+                message = "Every photo from this trip is safe in the cloud.",
+                tone = DialogTone.Success,
+                primaryAction = DialogAction("View album"),
+                secondaryAction = DialogAction("Close", DialogActionEmphasis.Text),
+            ),
+            onPrimaryAction = {},
+            onDismiss = {},
+        )
+    }
+
+    @Test
+    @Config(qualifiers = DIALOG_STAGE)
+    fun headerEntrance() = recordDialog("header-entrance") { _ ->
+        AestheticHeaderDialog(
+            uiModel = HeaderDialogUiModel.Default(
+                title = "Albums, offline",
+                message = "Everything you starred is on the device now.",
+                primaryAction = DialogAction("Take the tour"),
+                secondaryAction = DialogAction("Later", DialogActionEmphasis.Text),
+            ),
+            onPrimaryAction = {},
+            onDismiss = {},
+        )
+    }
+
+    @Test
+    @Config(qualifiers = DIALOG_STAGE)
+    fun inputError() = recordDialog("input-error", afterwards = true) { rejected ->
+        AestheticInputDialog(
+            uiModel = InputDialogUiModel.Text(
+                title = "Add a recipient",
+                value = "not-an-address",
+                label = "Email",
+                supportingText = "We send the invitation here.",
+                errorText = "That does not look like an email address.".takeIf { rejected },
+                confirmLabel = "Add",
+                cancelLabel = "Cancel",
+                isConfirmEnabled = !rejected,
+            ),
+            onValueChange = {},
+            onConfirm = {},
+            onCancel = {},
+        )
+    }
+
+    /**
+     * Films [dialog] arriving over an empty stage. With [afterwards], the flag the
+     * dialog receives turns true once it has settled, to film what it does next.
+     */
+    private fun recordDialog(
+        name: String,
+        afterwards: Boolean = false,
+        dialog: @Composable (Boolean) -> Unit,
+    ) {
+        var shown by mutableStateOf(false)
+        var later by mutableStateOf(false)
+
+        composeRule.setContent {
+            AestheticDialogsTheme(darkTheme = false, motion = AestheticMotion(enabled = true)) {
+                Box(Modifier.fillMaxSize().background(AestheticDialogsTheme.colors.surface.sunken)) {
+                    if (shown) dialog(later)
+                }
+            }
+        }
+
+        recordScreenRoboVideo(
+            composeRule,
+            "$DOCS_IMAGES/$name.gif",
+            RoboVideoOptions(fps = FPS, backgroundColor = STAGE_BACKGROUND),
+        ) {
+            delay(BEAT_MILLIS)
+            shown = true
+            delay(BEAT_MILLIS * 3)
+            if (afterwards) {
+                later = true
+                delay(BEAT_MILLIS * 3)
+            }
+        }
+    }
 
     private fun record(name: String, animation: AestheticNotificationAnimation) {
         // Owned by the test rather than by the composition: the recording drives
@@ -107,6 +206,7 @@ class DocsMotionGifTest {
     private companion object {
         const val DOCS_IMAGES = "../docs/images"
         const val STAGE_TAG = "motion-stage"
+        const val DIALOG_STAGE = "w360dp-h420dp-mdpi"
 
         val STAGE_WIDTH = 420.dp
         val STAGE_HEIGHT = 160.dp

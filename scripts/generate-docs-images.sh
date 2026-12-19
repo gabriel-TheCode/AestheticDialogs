@@ -29,7 +29,8 @@ if [[ "${1:-}" == "--baselines" ]]; then
 fi
 
 echo "==> Rendering documentation images"
-./gradlew :aestheticdialogs:recordRoborazziDebug "${FILTERS[@]}" "$@"
+# The guarded expansion: macOS ships bash 3.2, where an empty array trips `set -u`.
+./gradlew :aestheticdialogs:recordRoborazziDebug ${FILTERS[@]+"${FILTERS[@]}"} "$@"
 
 echo
 echo "==> docs/images"

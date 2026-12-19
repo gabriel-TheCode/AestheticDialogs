@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
@@ -23,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -56,6 +58,7 @@ import com.thecode.aestheticdialogs.foundation.AestheticDialogsTheme
 import com.thecode.aestheticdialogs.foundation.DialogTone
 import com.thecode.aestheticdialogs.model.DialogAction
 import com.thecode.aestheticdialogs.model.DialogActionEmphasis
+import com.thecode.aestheticdialogs.tokens.AestheticDimens
 import com.thecode.aestheticdialogs.tokens.AestheticSpacing
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
@@ -95,6 +98,7 @@ fun CatalogScreen(
     var albumName by remember { mutableStateOf("Lisbon, spring") }
     var password by remember { mutableStateOf("") }
     var isConfirming by remember { mutableStateOf(false) }
+    var uploaded by remember { mutableIntStateOf(0) }
 
     // A fake request, so the loading state can be seen doing something.
     LaunchedEffect(isConfirming) {
@@ -105,6 +109,23 @@ fun CatalogScreen(
             banner = NotificationUiModel.Default(
                 title = "Album deleted",
                 message = "24 photos went with it.",
+                tone = DialogTone.Success,
+            )
+        }
+    }
+
+    // A fake upload, so the determinate ring has something to count.
+    LaunchedEffect(activeDemo) {
+        if (activeDemo == CatalogDemo.ProgressDeterminate) {
+            uploaded = 0
+            while (uploaded < UPLOAD_TOTAL) {
+                delay(250.milliseconds)
+                uploaded++
+            }
+            activeDemo = null
+            banner = NotificationUiModel.Default(
+                title = "Upload complete",
+                message = "$UPLOAD_TOTAL photos are in the album.",
                 tone = DialogTone.Success,
             )
         }
@@ -170,8 +191,43 @@ fun CatalogScreen(
 
     val close = { activeDemo = null }
 
+    // Composed whether or not a sheet is open: the host can only slide the sheet
+    // out if it is still here when the sheet goes away.
+    AestheticSheetHost(
+        sheet = SheetDialogUiModel.Default(
+            title = "Share this album",
+            message = "Anyone with the link can see the 24 photos inside it.",
+            primaryAction = DialogAction("Copy link"),
+            secondaryAction = DialogAction("Cancel", DialogActionEmphasis.Text),
+        ).takeIf { activeDemo == CatalogDemo.Sheet },
+        onDismiss = { close() },
+        onPrimaryAction = { close() },
+        onSecondaryAction = { close() },
+    ) {
+        // Share targets are things to tap, so they are full-width rows at the touch
+        // target height: the rows set the rhythm, not a spacer between labels.
+        Column {
+            listOf("Messages", "Mail", "Nearby share").forEach { target ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = AestheticDimens.minTouchTarget)
+                        .clickable { close() }
+                        .padding(horizontal = AestheticSpacing.xxl, vertical = AestheticSpacing.sm),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        text = target,
+                        style = AestheticDialogsTheme.typography.itemLabel,
+                        color = AestheticDialogsTheme.colors.content.primary,
+                    )
+                }
+            }
+        }
+    }
+
     when (activeDemo) {
-        null -> Unit
+        null, CatalogDemo.Sheet -> Unit
 
         CatalogDemo.ConfirmationDefault -> AestheticConfirmationDialog(
             uiModel = ConfirmationDialogUiModel.Default(
@@ -357,8 +413,8 @@ fun CatalogScreen(
 
         CatalogDemo.FeedbackDefault -> AestheticFeedbackDialog(
             uiModel = FeedbackDialogUiModel.Default(
-                title = "Something went wrong",
-                message = "We could not reach the server. Try again in a moment.",
+                title = toneCopy(tone).first,
+                message = toneCopy(tone).second,
                 tone = tone,
                 actionLabel = "OK",
             ),
@@ -367,37 +423,12 @@ fun CatalogScreen(
 
         CatalogDemo.FeedbackCompact -> AestheticFeedbackDialog(
             uiModel = FeedbackDialogUiModel.Compact(
-                title = "Album archived",
+                title = toneCopy(tone).first,
                 tone = tone,
-                actionLabel = "Undo",
+                actionLabel = "OK",
             ),
             onDismiss = { close() },
         )
-
-        CatalogDemo.Sheet -> AestheticSheetHost(
-            sheet = SheetDialogUiModel.Default(
-                title = "Share this album",
-                message = "Anyone with the link can see the 24 photos inside it.",
-                primaryAction = DialogAction("Copy link"),
-                secondaryAction = DialogAction("Cancel", DialogActionEmphasis.Text),
-            ),
-            onDismiss = { close() },
-            onPrimaryAction = { close() },
-            onSecondaryAction = { close() },
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = AestheticSpacing.xxl),
-                verticalArrangement = Arrangement.spacedBy(AestheticSpacing.md),
-            ) {
-                listOf("Messages", "Mail", "Nearby share").forEach { target ->
-                    Text(
-                        text = target,
-                        style = AestheticDialogsTheme.typography.itemLabel,
-                        color = AestheticDialogsTheme.colors.content.primary,
-                    )
-                }
-            }
-        }
 
         CatalogDemo.Header -> AestheticHeaderDialog(
             uiModel = HeaderDialogUiModel.Default(
@@ -427,8 +458,8 @@ fun CatalogScreen(
             uiModel = ProgressDialogUiModel.Determinate(
                 title = "Uploading",
                 message = "Keep the app open until this finishes.",
-                progress = 0.5f,
-                progressLabel = "12 of 24",
+                progress = uploaded / UPLOAD_TOTAL.toFloat(),
+                progressLabel = "$uploaded of $UPLOAD_TOTAL",
                 tone = tone,
                 cancelLabel = "Cancel upload",
             ),
@@ -437,10 +468,10 @@ fun CatalogScreen(
 
         CatalogDemo.FeedbackGradient -> AestheticFeedbackDialog(
             uiModel = FeedbackDialogUiModel.Gradient(
-                title = "Message sent",
-                message = "It will arrive even if you close the app.",
+                title = toneCopy(tone).first,
+                message = toneCopy(tone).second,
                 tone = tone,
-                actionLabel = "Nice",
+                actionLabel = "OK",
             ),
             onDismiss = { close() },
         )
@@ -463,7 +494,7 @@ private fun CatalogHeader(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "AestheticDialogs 2.0",
+                text = "AestheticDialogs 3.0",
                 style = AestheticDialogsTheme.typography.title,
                 color = colors.content.primary,
             )
@@ -589,3 +620,5 @@ private fun CatalogRow(
 }
 
 private val CONTENT_MAX_WIDTH = 640.dp
+
+private const val UPLOAD_TOTAL = 24

@@ -5,6 +5,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -35,9 +35,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import com.android.tools.screenshot.PreviewTest
@@ -56,10 +57,11 @@ import com.thecode.aestheticdialogs.preview.ThemePreviews
 import com.thecode.aestheticdialogs.tokens.AestheticDimens
 import com.thecode.aestheticdialogs.tokens.AestheticNotificationAnimation
 import com.thecode.aestheticdialogs.tokens.AestheticSpacing
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-import kotlin.math.roundToInt
+import kotlin.math.sign
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -100,7 +102,7 @@ private fun NotificationVariant(
     onDismiss: () -> Unit,
     modifier: Modifier,
     leading: @Composable (() -> Unit)?,
-    countdown: Float?,
+    countdown: (() -> Float)?,
     stripInsets: WindowInsets = WindowInsets(0, 0, 0, 0),
 ) {
     when (uiModel) {
@@ -182,12 +184,14 @@ public fun AestheticNotificationHost(
     swipeToDismiss: Boolean = true,
     showCountdown: Boolean = true,
 ) {
+    val currentNotification by rememberUpdatedState(notification)
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val currentOnClick by rememberUpdatedState(onClick)
     val currentOnAction by rememberUpdatedState(onAction)
 
     val pending = remember { mutableStateListOf<NotificationUiModel>() }
     var shown by remember { mutableStateOf(notification) }
+    val visibility = remember { MutableTransitionState(notification != null) }
 
     // Retained so the banner still has something to draw while it animates out.
     var lastShown by remember { mutableStateOf(notification) }
@@ -196,35 +200,50 @@ public fun AestheticNotificationHost(
         when {
             notification == null -> shown = null
 
-            shown == null || shown == notification -> shown = notification
+            shown == notification -> Unit
 
-            else -> when (queuePolicy) {
-                NotificationQueuePolicy.Replace -> {
-                    pending.clear()
-                    shown = notification
-                }
+            shown == null && pending.isEmpty() && !visibility.currentState -> shown = notification
 
-                // Capped: a host that queues without a limit turns an emission
-                // loop into a banner that never stops arriving.
-                NotificationQueuePolicy.Enqueue ->
-                    if (pending.size < MAX_PENDING && notification !in pending) {
-                        pending.add(notification)
-                    }
-
-                NotificationQueuePolicy.Drop -> Unit
+            // Something is still leaving: the newcomer waits for the exit to end.
+            shown == null -> {
+                if (queuePolicy == NotificationQueuePolicy.Replace) pending.clear()
+                enqueue(pending, notification)
             }
+
+            // In place, so a banner whose copy or progress changes updates rather
+            // than leaving and arriving again.
+            queuePolicy == NotificationQueuePolicy.Replace -> {
+                pending.clear()
+                shown = notification
+            }
+
+            queuePolicy == NotificationQueuePolicy.Enqueue -> enqueue(pending, notification)
+
+            else -> Unit
         }
     }
 
-    // The queue drains when the caller takes the current banner away, which is
-    // the same moment the exit transition starts.
-    LaunchedEffect(shown) {
-        if (shown == null && pending.isNotEmpty()) {
-            shown = pending.removeAt(0)
+    // A queued banner waits for the exit to end: drawn into it, its copy would
+    // swap under a banner that is still sliding away.
+    LaunchedEffect(visibility) {
+        snapshotFlow {
+            shown == null && pending.isNotEmpty() && visibility.isIdle && !visibility.currentState
+        }.collect { ready ->
+            if (ready) shown = pending.removeAt(0)
         }
     }
 
     shown?.let { lastShown = it }
+    visibility.targetState = shown != null
+
+    // A banner the caller no longer names has no state left there to clear, so the
+    // host retires it once the interaction has been reported.
+    fun reporting(callback: () -> Unit): () -> Unit = {
+        val held = shown != null && shown != currentNotification
+        callback()
+        if (held) shown = null
+    }
+    val dismiss = reporting { currentOnDismiss() }
 
     val docked = shown is NotificationUiModel.Strip || lastShown is NotificationUiModel.Strip
     val timed = autoDismissMillis != null && shown !is NotificationUiModel.Strip
@@ -236,7 +255,7 @@ public fun AestheticNotificationHost(
             if (shown == null) return@LaunchedEffect
             countdown.snapTo(1f)
             delay(autoDismissMillis.milliseconds)
-            currentOnDismiss()
+            dismiss()
         }
     }
 
@@ -274,23 +293,27 @@ public fun AestheticNotificationHost(
         }
 
         AnimatedVisibility(
-            visible = shown != null,
+            visibleState = visibility,
             enter = enterTransitionFor(effectiveAnimation, alignment),
             exit = exitTransitionFor(effectiveAnimation, alignment),
         ) {
             lastShown?.let { retained ->
                 NotificationVariant(
                     uiModel = retained,
-                    onClick = currentOnClick,
-                    onAction = currentOnAction,
-                    onDismiss = currentOnDismiss,
+                    onClick = reporting { currentOnClick() },
+                    onAction = reporting { currentOnAction() },
+                    onDismiss = dismiss,
                     modifier = if (swipeToDismiss && retained !is NotificationUiModel.Strip) {
-                        Modifier.swipeToDismiss { currentOnDismiss() }
+                        Modifier.swipeToDismiss(isLeaving = { !visibility.targetState }, onDismiss = dismiss)
                     } else {
                         Modifier
                     },
                     leading = leading,
-                    countdown = countdown.value.takeIf { timed && showCountdown && motionEnabled },
+                    countdown = if (timed && showCountdown && motionEnabled) {
+                        { countdown.value }
+                    } else {
+                        null
+                    },
                     // A docked strip is the one banner drawn behind the system
                     // bars, so it is the one that has to inset its own copy.
                     stripInsets = WindowInsets.safeDrawing.only(
@@ -306,33 +329,47 @@ public fun AestheticNotificationHost(
 }
 
 /**
- * Sideways drag that dismisses past a threshold, and springs back before it.
+ * Sideways drag that dismisses past a threshold or on a flick, and springs back
+ * otherwise.
  *
  * The offset is presentation state with no meaning outside the gesture: whether
  * the banner is gone is still the caller's to decide, and this only asks.
  */
 @Composable
-private fun Modifier.swipeToDismiss(onDismiss: () -> Unit): Modifier {
+private fun Modifier.swipeToDismiss(isLeaving: () -> Boolean, onDismiss: () -> Unit): Modifier {
     val offset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    val threshold = with(LocalDensity.current) {
-        AestheticDimens.bannerSwipeDismissDistance.toPx()
-    }
-    val exitSpec = AestheticDialogsTheme.motion.exitSpec<Float>()
+    val density = LocalDensity.current
+    val threshold = with(density) { AestheticDimens.bannerSwipeDismissDistance.toPx() }
+    val flingVelocity = with(density) { AestheticDimens.dismissFlingVelocity.toPx() }
+    val motion = AestheticDialogsTheme.motion
 
     return this
-        .offset { IntOffset(offset.value.roundToInt(), 0) }
-        .alpha(1f - (abs(offset.value) / (threshold * FADE_OUT_RATIO)).coerceIn(0f, 1f))
+        // Read in the layer, not in composition, so a drag redraws one layer per
+        // frame instead of recomposing the banner.
+        .graphicsLayer {
+            translationX = offset.value
+            alpha = 1f - (abs(offset.value) / (threshold * FADE_OUT_RATIO)).coerceIn(0f, 1f)
+        }
         .draggable(
             state = rememberDraggableState { delta ->
-                scope.launch { offset.snapTo(offset.value + delta) }
+                // Undispatched: a delta queued behind the release would cancel the
+                // settle animation and strand the banner halfway.
+                scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    offset.snapTo(offset.value + delta)
+                }
             },
             orientation = Orientation.Horizontal,
-            onDragStopped = {
-                if (abs(offset.value) >= threshold) {
+            onDragStopped = { velocity ->
+                val direction = if (offset.value != 0f) sign(offset.value) else sign(velocity)
+                val flung = abs(velocity) >= flingVelocity && sign(velocity) == direction
+                if (abs(offset.value) >= threshold || flung) {
                     onDismiss()
+                    offset.animateTo(direction * threshold * FADE_OUT_RATIO, motion.exitSpec())
+                    // Still shown once flung away: the caller kept it, so it returns.
+                    if (!isLeaving()) offset.animateTo(0f, motion.enterSpec())
                 } else {
-                    offset.animateTo(0f, exitSpec)
+                    offset.animateTo(0f, motion.enterSpec())
                 }
             },
         )
@@ -384,6 +421,14 @@ private fun exitTransitionFor(
 
         AestheticNotificationAnimation.None -> ExitTransition.None
     }
+}
+
+/**
+ * Capped: a host that queues without a limit turns an emission loop into a banner
+ * that never stops arriving.
+ */
+private fun enqueue(pending: MutableList<NotificationUiModel>, notification: NotificationUiModel) {
+    if (pending.size < MAX_PENDING && notification !in pending) pending.add(notification)
 }
 
 private const val SCALE_FROM = 0.92f

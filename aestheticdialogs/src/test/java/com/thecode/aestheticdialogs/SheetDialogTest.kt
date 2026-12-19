@@ -106,6 +106,42 @@ class SheetDialogTest {
         composeRule.mainClock.advanceTimeBy(SETTLE)
         composeRule.onNodeWithText("Share this album").assertDoesNotExist()
     }
+
+    @Test
+    fun `a disabled action is drawn but does not fire`() {
+        val calls = mutableListOf<String>()
+        composeRule.setContent {
+            AestheticDialogsTheme {
+                AestheticSheetDialog(
+                    uiModel = sheet.copy(primaryAction = DialogAction("Copy link", enabled = false)),
+                    onDismiss = { calls += "dismiss" },
+                    onPrimaryAction = { calls += "primary" },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Copy link").performClick()
+
+        assertThat(calls).isEmpty()
+    }
+
+    @Test
+    fun `a loading action disables the way back`() {
+        val calls = mutableListOf<String>()
+        composeRule.setContent {
+            AestheticDialogsTheme {
+                AestheticSheetDialog(
+                    uiModel = sheet.copy(primaryAction = DialogAction("Copy link", loading = true)),
+                    onDismiss = { calls += "dismiss" },
+                    onSecondaryAction = { calls += "secondary" },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Cancel").performClick()
+
+        assertThat(calls).isEmpty()
+    }
 }
 
 private const val SETTLE = 1_000L

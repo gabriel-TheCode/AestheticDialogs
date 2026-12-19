@@ -11,7 +11,6 @@ import com.thecode.aestheticdialogs.primitives.DialogFramePrimitive
 import com.thecode.aestheticdialogs.primitives.DialogHeaderPrimitive
 import com.thecode.aestheticdialogs.primitives.DialogMessagePrimitive
 import com.thecode.aestheticdialogs.primitives.GlyphMark
-import com.thecode.aestheticdialogs.primitives.StatusBadgePrimitive
 import com.thecode.aestheticdialogs.tokens.AestheticDimens
 import com.thecode.aestheticdialogs.tokens.AestheticSpacing
 
@@ -54,18 +53,9 @@ internal fun ConfirmationPrimitive(
         header = {
             DialogHeaderPrimitive(
                 title = title,
-                badge = mark?.let {
-                    {
-                        StatusBadgePrimitive(
-                            mark = it,
-                            accentColor = markColor,
-                            onAccentColor = markContainerColor,
-                            containerColor = markContainerColor,
-                            size = AestheticDimens.iconLg + AestheticSpacing.md,
-                            filled = false,
-                        )
-                    }
-                },
+                badgeMark = mark,
+                badgeAccentColor = markColor,
+                badgeContainerColor = markContainerColor,
             )
         },
         actions = {

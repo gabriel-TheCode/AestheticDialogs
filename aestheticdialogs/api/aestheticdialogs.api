@@ -778,7 +778,7 @@ public final class com/thecode/aestheticdialogs/components/sheet/models/SheetDia
 public final class com/thecode/aestheticdialogs/components/sheet/primitives/ComposableSingletons$SheetPrimitiveKt {
 	public static final field INSTANCE Lcom/thecode/aestheticdialogs/components/sheet/primitives/ComposableSingletons$SheetPrimitiveKt;
 	public fun <init> ()V
-	public final fun getLambda$152073299$aestheticdialogs ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$765466871$aestheticdialogs ()Lkotlin/jvm/functions/Function3;
 }
 
 public final class com/thecode/aestheticdialogs/components/sheet/variants/ComposableSingletons$SheetDialogDefaultKt {

@@ -19,6 +19,9 @@ internal fun AlertDialogDefault(
     modifier: Modifier = Modifier,
 ) {
     val tone = uiModel.tone
+    // A loading action disables the rest of the dialog, dismiss gestures included:
+    // a slow request must not be cancelled halfway by a stray tap.
+    val busy = uiModel.primaryAction.loading
     val toneColors = AestheticDialogsTheme.colors.status.forTone(tone)
     val primary = actionColors(uiModel.primaryAction.emphasis, tone, uiModel.primaryAction.enabled)
     val secondary = uiModel.secondaryAction?.let {
@@ -33,8 +36,8 @@ internal fun AlertDialogDefault(
         primaryContentColor = primary.content,
         onPrimaryClick = onPrimaryAction,
         onDismissRequest = onDismiss,
-        dismissOnBackPress = uiModel.dismissBehavior.dismissOnBackPress,
-        dismissOnClickOutside = uiModel.dismissBehavior.dismissOnClickOutside,
+        dismissOnBackPress = uiModel.dismissBehavior.dismissOnBackPress && !busy,
+        dismissOnClickOutside = uiModel.dismissBehavior.dismissOnClickOutside && !busy,
         modifier = modifier,
         mark = GlyphMark.forTone(tone).takeIf {
             uiModel.icon == null && tone != DialogTone.Neutral
@@ -44,7 +47,10 @@ internal fun AlertDialogDefault(
         icon = uiModel.icon,
         iconTint = toneColors.accent,
         showCloseButton = uiModel.showCloseButton,
+        primaryEnabled = uiModel.primaryAction.enabled,
+        primaryLoading = busy,
         secondaryLabel = uiModel.secondaryAction?.label,
+        secondaryEnabled = uiModel.secondaryAction?.enabled ?: true,
         secondaryContainerColor = secondary?.container ?: primary.container,
         secondaryContentColor = secondary?.content ?: primary.content,
         secondaryBorder = secondary?.border,
