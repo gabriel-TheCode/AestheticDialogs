@@ -6,7 +6,7 @@ compileSdk = "37"
 minSdk = "24"
 targetSdk = "37"
 versionCode = "3000"
-versionName = "3.0.0"
+versionName = "3.1.0"
 
 # AndroidX / Compose
 composeBom = "2026.06.01"

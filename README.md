@@ -24,6 +24,10 @@ express: a trailing action, a docked status strip, swipe-to-dismiss, a queue
 policy, background progress, a presence dot and a visible countdown. Nothing that
 already existed changed how it looks.
 
+**3.1 adds [motion](#motion).** Dialogs arrive in one choreography, status marks
+are written stroke by stroke, and fields answer errors as they happen. No API
+changed: 3.1 is a drop-in update from 3.0.
+
 > Coming from 1.x or from 2.0? Start with the [migration guide](docs/MIGRATION.md).
 
 ---
@@ -83,7 +87,7 @@ dependencyResolutionManagement {
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation("com.gabrielthecode:aestheticdialogs:3.0.0")
+    implementation("com.gabrielthecode:aestheticdialogs:3.1.0")
 }
 ```
 
@@ -92,7 +96,7 @@ Or through a version catalog:
 ```toml
 # gradle/libs.versions.toml
 [versions]
-aestheticdialogs = "3.0.0"
+aestheticdialogs = "3.1.0"
 
 [libraries]
 aestheticdialogs = { module = "com.gabrielthecode:aestheticdialogs", version.ref = "aestheticdialogs" }
